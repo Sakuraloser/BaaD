@@ -1,0 +1,109 @@
+==========================================================================================
+通用 harness 双轨评估报告
+==========================================================================================
+时间      : 2026-10-24 15:10:16
+模型      : /data/liyuetong_2026/models/Qwen3-8B
+vLLM      : http://localhost:8000/v1
+数据      : /data/liyuetong_2026/datasets/hotpotqa
+请求样本  : 10，实际评估 10，出错 0
+
+------------------------------------------------------------------------------------------
+汇总对比
+------------------------------------------------------------------------------------------
+指标                                  τ_in 纯内化   τ_out Harness      Δ (out-in)
+LLM-judge 正确率                         30.00%          30.00%           +0.00
+正确率 EM                                20.00%          20.00%           +0.00
+token-F1 (平均)                         0.3500          0.3150           -0.03
+contains (平均)                         20.00%          20.00%           +0.00
+总 token                                 1310            9895        +8585.00
+平均 token/样本                            131.0           989.5          +858.5
+平均延迟(s)                                 0.30            7.91           +7.61
+总工具调用次数                                    0              18          +18.00
+
+注：ΔR = LLM-judge 正确率 的 out-in（边际收益）；ΔC = token/延迟/工具调用差（边际成本）。
+
+------------------------------------------------------------------------------------------
+逐样本明细
+------------------------------------------------------------------------------------------
+[1] Q: Were Scott Derrickson and Ed Wood of the same nationality?
+    gold: yes
+    τ_in : judge=1 EM=1 F1=1.000 contains=1 token=133 延迟=0.56s tools=0
+          ans(提取) = 'Yes'
+          raw(完整) = 'Scott Derrickson is American, while Ed Wood was American as well. Both were born in the United States.  \nAnswer: Yes'
+    τ_out: judge=0 EM=0 F1=0.000 contains=0 token=730 延迟=8.5s tools=2
+          ans(提取) = 'No'
+          raw(完整) = 'Answer: No'   ΔR=-1
+[2] Q: What government position was held by the woman who portrayed Corliss Archer in the film Kiss and Tell?
+    gold: Chief of Protocol
+    τ_in : judge=0 EM=0 F1=0.250 contains=0 token=124 延迟=0.19s tools=0
+          ans(提取) = 'First Lady of the United States'
+          raw(完整) = 'Answer: First Lady of the United States'
+    τ_out: judge=0 EM=0 F1=0.000 contains=0 token=735 延迟=5.2s tools=1
+          ans(提取) = 'United States Senator from California'
+          raw(完整) = 'The woman who portrayed Corliss Archer in the film *Kiss and Tell* is Jane Fonda. Jane Fonda held the government position of United States Senator from California. \n\nAnswer: United States Senator from California'   ΔR=+0
+[3] Q: What science fantasy young adult series, told in first person, has a set of companion books narrating the stories of enslaved worlds and alien species?
+    gold: Animorphs
+    τ_in : judge=0 EM=0 F1=0.000 contains=0 token=129 延迟=0.13s tools=0
+          ans(提取) = 'The Expanse'
+          raw(完整) = 'Answer: The Expanse'
+    τ_out: judge=0 EM=0 F1=0.000 contains=0 token=822 延迟=5.41s tools=1
+          ans(提取) = 'The Broken Earth trilogy'
+          raw(完整) = 'The science fantasy young adult series you are referring to is "The Expanse" series by James S.A. Corey. However, it is not told in first person. Another possibility is "Dune" by Frank Herbert, but it is not primarily a young adult series. The series that fits the description of being told in first person and having companion books narrating the stories of enslaved worlds and alien species is "The Broken Earth" trilogy by N.K. Jemisin. \n\nAnswer: The Broken Earth trilogy'   ΔR=+0
+[4] Q: Are the Laleli Mosque and Esma Sultan Mansion located in the same neighborhood?
+    gold: no
+    τ_in : judge=0 EM=0 F1=0.000 contains=0 token=118 延迟=0.14s tools=0
+          ans(提取) = 'Yes'
+          raw(完整) = 'Yes. \n\nAnswer: Yes'
+    τ_out: judge=0 EM=0 F1=0.000 contains=0 token=1599 延迟=12.1s tools=3
+          ans(提取) = 'Yes'
+          raw(完整) = 'The Laleli Mosque and Esma Sultan Mansion are both located in the Laleli neighborhood of Istanbul, Turkey. \n\nAnswer: Yes'   ΔR=+0
+[5] Q: The director of the romantic comedy "Big Stone Gap" is based in what New York city?
+    gold: Greenwich Village, New York City
+    τ_in : judge=0 EM=0 F1=0.750 contains=0 token=138 延迟=0.35s tools=0
+          ans(提取) = 'New York City'
+          raw(完整) = 'The director of the romantic comedy "Big Stone Gap" is based in New York City. \n\nAnswer: New York City'
+    τ_out: judge=0 EM=0 F1=0.750 contains=0 token=713 延迟=4.59s tools=1
+          ans(提取) = 'New York City'
+          raw(完整) = 'The director of "Big Stone Gap" is Dorothy Allison. She is based in New York City. \n\nAnswer: New York City'   ΔR=+0
+[6] Q: 2014 S/S is the debut album of a South Korean boy group that was formed by who?
+    gold: YG Entertainment
+    τ_in : judge=0 EM=0 F1=0.500 contains=0 token=121 延迟=0.09s tools=0
+          ans(提取) = 'SM Entertainment'
+          raw(完整) = 'Answer: SM Entertainment'
+    τ_out: judge=1 EM=0 F1=0.400 contains=0 token=735 延迟=4.72s tools=1
+          ans(提取) = 'S.M. Entertainment'
+          raw(完整) = 'The 2014 S/S debut album is associated with the South Korean boy group EXO. EXO was formed by S.M. Entertainment. \n\nAnswer: S.M. Entertainment'   ΔR=+1
+[7] Q: Who was known by his stage name Aladin and helped organizations improve their performance as a consultant?
+    gold: Eenasul Fateh
+    τ_in : judge=0 EM=0 F1=0.000 contains=0 token=119 延迟=0.1s tools=0
+          ans(提取) = 'Peter Drucker'
+          raw(完整) = 'Answer: Peter Drucker'
+    τ_out: judge=0 EM=0 F1=0.000 contains=0 token=1106 延迟=8.28s tools=2
+          ans(提取) = 'Aladin'
+          raw(完整) = 'Answer: Aladin'   ΔR=+0
+[8] Q: The arena where the Lewiston Maineiacs played their home games can seat how many people?
+    gold: 3,677 seated
+    τ_in : judge=1 EM=0 F1=0.000 contains=0 token=155 延迟=0.54s tools=0
+          ans(提取) = '3000'
+          raw(完整) = 'The arena where the Lewiston Maineiacs played their home games is the Cal Blaché Arena, which can seat approximately 3,000 people.  \nAnswer: 3000'
+    τ_out: judge=0 EM=0 F1=0.000 contains=0 token=732 延迟=4.97s tools=1
+          ans(提取) = '6000'
+          raw(完整) = 'The Lewiston Maineiacs played their home games at the Androscoggin Bank Colisée, which has a seating capacity of approximately 6,000 people.\n\nAnswer: 6000'   ΔR=-1
+[9] Q: Who is older, Annie Morton or Terry Richardson?
+    gold: Terry Richardson
+    τ_in : judge=1 EM=1 F1=1.000 contains=1 token=143 延迟=0.6s tools=0
+          ans(提取) = 'Terry Richardson'
+          raw(完整) = 'Annie Morton was born on April 1, 1985, and Terry Richardson was born on April 25, 1982. \n\nAnswer: Terry Richardson'
+    τ_out: judge=1 EM=1 F1=1.000 contains=1 token=1186 延迟=13.4s tools=3
+          ans(提取) = 'Terry Richardson'
+          raw(完整) = 'Annie Morton was born on April 11, 1981, and Terry Richardson was born on April 23, 1972. Therefore, Terry Richardson is older than Annie Morton.\n\nAnswer: Terry Richardson'   ΔR=+0
+[10] Q: Are Local H and For Against both from the United States?
+    gold: yes
+    τ_in : judge=0 EM=0 F1=0.000 contains=0 token=130 延迟=0.31s tools=0
+          ans(提取) = 'No'
+          raw(完整) = 'Local H is an American band from the United States, while For Against is a Canadian band. \n\nAnswer: No'
+    τ_out: judge=1 EM=1 F1=1.000 contains=1 token=1537 延迟=11.91s tools=3
+          ans(提取) = 'Yes'
+          raw(完整) = 'Answer: Yes'   ΔR=+1
+
+==========================================================================================
