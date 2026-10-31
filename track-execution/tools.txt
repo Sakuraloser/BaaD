@@ -1,4 +1,0 @@
-# MCP 工具列表：每行一个 server（stdio 命令 或 http(s) URL）
-# 用 --offline 强制读缓存（包已缓存于 ~/.npm/_npx），搜索本身走 tavily 不受影响
-npx --offline -y tavily-mcp@0.2.22
-npx --offline -y @modelcontextprotocol/server-sequential-thinking@2.0.0

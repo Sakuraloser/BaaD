@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """评测器：EM / F1 / contains / LLM-judge，及答案提取/归一化工具函数。"""
 import collections
+import json
 import re
 
 
@@ -116,13 +117,27 @@ def extract_answer(text: str) -> str:
     text = (text or "").strip()
     if not text:
         return ""
-    # 优先：<answer>...</answer> 标签（SAAS 风格）
+
+    # 优先 1：整个文本就是 JSON 对象 {"answer": "..."}
+    try:
+        payload = json.loads(text)
+        if isinstance(payload, dict) and "answer" in payload:
+            return str(payload["answer"])
+    except Exception:
+        pass
+
+    # 优先 2：文本里嵌着 {"answer": "..."}（模型可能在 JSON 前后加了说明）
+    for m in re.finditer(r'\{\s*"answer"\s*:\s*"((?:[^"\\]|\\.)*)"\s*\}', text, flags=re.DOTALL):
+        return m.group(1).encode().decode("unicode_escape", errors="ignore")
+
+    # 优先 3：<answer>...</answer> 标签（SAAS 风格）
     m = re.search(r"<answer>\s*(.*?)\s*</answer>", text, flags=re.IGNORECASE | re.DOTALL)
     if m:
         seg = _clip_answer(m.group(1))
         if seg:
             return seg
-    # 取"最后一次"出现的 answer is / answer: / 答案： 之后的内容
+
+    # 兜底：取"最后一次"出现的 answer is / answer: / 答案： 之后的内容
     last_end = -1
     for pat in _ANSWER_PATTERNS:
         for m in re.finditer(pat, text):
@@ -131,6 +146,7 @@ def extract_answer(text: str) -> str:
         seg = _clip_answer(text[last_end:])
         if seg:
             return seg
+
     lines = [l for l in text.splitlines() if l.strip()]
     return _clip_answer(lines[-1]) if lines else _clip_answer(text)
 
@@ -176,7 +192,7 @@ _JUDGE_PROMPT = (
 
 async def judge_answer(client, model: str, question: str, gold: str, pred: str) -> bool:
     """用 LLM 判断 pred 是否等价于 gold；失败时回退到 contains。"""
-    pred = (pred or "").strip()
+    pred = extract_answer(pred or "")  # judge 也先提取答案，避免被推理文本干扰
     gold = str(gold or "")
     if not gold:
         return not pred

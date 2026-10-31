@@ -1,18 +1,37 @@
 # -*- coding: utf-8 -*-
-"""agent 循环：双轨求解（τ_in 纯内化 / τ_out Harness 辅助）。异步版。"""
+"""agent 循环：双轨求解（τ_in 纯内化 / τ_out Harness 辅助）。异步版。
+
+prompt 四层分离：
+  角色层   —— 通用，两轨共用
+  推理层   —— 按 τ_in/τ_out 分流（CoT vs 检索-推理）
+  工具层   —— 交给 function calling 的 tools 参数 + 工具 description，不写死在 prompt
+  输出层   —— 引导 JSON 输出，scorer 优先解析 JSON（兜底旧格式）
+"""
 import json
 import time
 
 from tool_loader import ToolSet
 
 
-_SYSTEM_PROMPT = (
-    "You are a helpful assistant that answers questions accurately.\n"
-    "Instructions:\n"
-    "1. If you need information, call the search tool with a short keyword query.\n"
-    "2. After searching, briefly write your reasoning and cite the key evidence you found.\n"
-    "3. Always end your response with a single line in the exact format: Answer: <final answer>\n"
-    "The <final answer> is just the answer itself (a word, short phrase, or yes/no), with no extra text after it."
+# 角色层（通用）
+_SYSTEM_PROMPT_BASE = (
+    "You are a helpful assistant that answers questions accurately and concisely."
+)
+
+# 推理层（按轨道分流）
+_SYSTEM_PROMPT_IN = _SYSTEM_PROMPT_BASE + (
+    "\n\nYou have no tools. Think step by step, reason from your own internal "
+    "knowledge, weigh conflicting possibilities, and give the best-supported answer."
+    "\n\nEnd your response with a single JSON object in this exact format:\n"
+    '{"answer": "<final answer>"}'
+)
+
+_SYSTEM_PROMPT_OUT = _SYSTEM_PROMPT_BASE + (
+    "\n\nUse the available tools when needed. Reason only from retrieved evidence, "
+    "not from memory. If evidence is missing or conflicting, keep searching rather "
+    "than guessing.\n"
+    "\nEnd your response with a single JSON object in this exact format:\n"
+    '{"answer": "<final answer>"}'
 )
 
 
@@ -23,8 +42,9 @@ async def solve(client, model, toolset: ToolSet, question, use_harness, max_turn
 
 
 async def _solve(client, model, toolset: ToolSet, question, use_harness, max_turns, thinking) -> dict:
+    system = _SYSTEM_PROMPT_IN if not use_harness else _SYSTEM_PROMPT_OUT
     messages = [
-        {"role": "system", "content": _SYSTEM_PROMPT},
+        {"role": "system", "content": system},
         {"role": "user", "content": question},
     ]
     extra = {"chat_template_kwargs": {"enable_thinking": thinking}}
@@ -37,7 +57,8 @@ async def _solve(client, model, toolset: ToolSet, question, use_harness, max_tur
 
     if not use_harness:
         resp = await client.chat.completions.create(
-            model=model, messages=messages, temperature=0.0, extra_body=extra,
+            model=model, messages=messages, temperature=0.0,
+            max_tokens=1024, extra_body=extra,
         )
         usage = getattr(resp, "usage", None)
         prompt_tokens += getattr(usage, "prompt_tokens", 0) or 0
@@ -46,8 +67,9 @@ async def _solve(client, model, toolset: ToolSet, question, use_harness, max_tur
     else:
         for _ in range(max_turns):
             resp = await client.chat.completions.create(
-                model=model, messages=messages, tools=toolset.openai, tool_choice="auto",
-                temperature=0.0, extra_body=extra,
+                model=model, messages=messages, tools=toolset.openai,
+                tool_choice="auto", temperature=0.0,
+                max_tokens=1024, extra_body=extra,
             )
             usage = getattr(resp, "usage", None)
             prompt_tokens += getattr(usage, "prompt_tokens", 0) or 0

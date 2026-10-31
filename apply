@@ -1,1 +1,1 @@
-srun -p cluster-1 --gres=gpu:a800:1 -c 8 --mem 150G bash
+srun -p cluster-1 --gres=gpu:a800_40:1 -c 8 --mem 120G --pty bash
