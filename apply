@@ -1,1 +1,14 @@
-srun -p cluster-1 --gres=gpu:a800:1 -c 8 --mem 150G bash
+srun -p cluster-1 --gres=gpu:a800_40:1 -c 4 --mem 120G bash
+
+nohup bash ~/sakuraloser/search/search.sh > ~/log/search.log 2>&1 &
+echo "search PID: $!"
+
+squeue -u $USER
+sacct -u $USER --starttime today | tail -20     # 今天跑了几个、怎么死的
+tail -30 ~/sakuraloser/train/run_train_*.out    # 最后 30 行进度
+tail -30 ~/sakuraloser/train/run_train_*.err    # 有没有报错
+scancel <JobID>
+
+sinfo -o "%P|%n|%G|%C|%T|%m|%l"
+scontrol show node irip-c1-compute-1 | grep -E "CfgTRES|AllocTRES"
+squeue -o "%.8i %.10u %.12j %.8T %.6D %.20R"

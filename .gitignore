@@ -1,0 +1,10 @@
+/models/
+/data/
+/runs/
+/log/
+/.sync-backup.*
+/.vscode/
+/baas-code-sync.tar.gz
+/baas-sync-manifest.json
+__pycache__/
+*.pyc
