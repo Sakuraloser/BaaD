@@ -1,0 +1,46 @@
+# Configuration outline. Null values require an explicit experiment choice.
+model:
+  path: /data/liyuetong_2026/models/Qwen3-4B
+  revision: null
+  thinking: false
+data:
+  path: /data/liyuetong_2026/datasets/hotpotqa/distractor
+  split_seed: 42
+  split_ratios: null
+collection:
+  enabled_dimensions: [fact_retrieval]
+  repetitions: 1
+  max_calls: 4
+  seed: 0
+  splits: [train, validation]
+  continuation_policy_version: null
+  protocol_version: null
+tools:
+  retrieval_url: null
+  index_version: null
+  timeout_seconds: 30
+  max_attempts: 3
+judge:
+  endpoint: null
+  model_version: null
+  key_env: BAAS_JUDGE_API_KEY
+  temperature: 0.0
+  max_attempts: 3
+reward:
+  cost_weight: null
+  reference_tokens: 5000
+  label_temperature: 0.1
+training:
+  # Use fixed_state only for an explicitly labeled offline selection experiment.
+  reward_selection: live
+  batch_size: 32
+  seed: 42
+  supervised_learning_rate: 0.001
+  reward_learning_rate: 0.0001
+  entropy_weight: 0.0
+  weight_decay: 0.01
+  supervised_epochs: null
+  reward_epochs: null
+  early_stopping_patience: null
+deployment:
+  threshold: 0.5
