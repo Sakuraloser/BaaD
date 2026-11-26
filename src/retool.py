@@ -6,15 +6,28 @@ from pathlib import Path
 from . import harness
 from .snapshot import Snapshot
 
-SYSTEM = """Solve the problem. Give the final answer inside <answer>...</answer>.
-When computation would help, state the quantity and purpose inside <subtask>...</subtask>.
-Wait there: the harness chooses and opens the route. Inside <intern>, solve this step
-without Python, state an intermediate result or difficulty, then close </intern>.
-Inside <extern>, write one self-contained Python script inside <code>...</code> and
-print its result. After the interpreter reply, state the intermediate conclusion and
-close </extern>. After either route closes you may request a new subtask or answer.
-When the harness opens <answer>, complete only the final answer and close it."""
-CONTROL = re.compile(r"</?(?:intern|extern|subtask|answer|interpreter|code)>")
+SYSTEM = """Solve the original problem and continue from the established reasoning.
+Return the final answer inside <answer>...</answer>. When an intermediate calculation
+would help, specify one bounded deliverable inside <subtask>...</subtask> and stop.
+The executor sees only the subtask. Include every needed value, definition, unit,
+domain and constraint, plus the requested output form. Avoid references to prior
+messages. Omit the larger goal unless needed. Do not choose a route, generate code,
+or fabricate step results. Continue after the harness provides a step_result.
+If information was missing, supply it in a revised subtask. When the harness opens
+<answer>, complete only the final answer and close it."""
+
+INTERNAL = """Complete only the standalone task below without tools. Return its
+deliverable and any conditions needed for validity; include derivation only when
+requested or necessary. If information is missing, return INSUFFICIENT: followed
+by the specific missing information. Do not infer a larger problem."""
+
+EXTERNAL = """Complete only the standalone task below using one offline Python
+execution. Write a self-contained script inside <code>...</code>. Import required
+modules and print the requested deliverable, preserving exact values unless an
+approximation is requested. Do not generate interpreter output. If essential
+information is missing, return INSUFFICIENT: followed by the missing information."""
+
+CONTROL = re.compile(r"</?(?:intern|extern|subtask|answer|interpreter|code|step_result)(?:\s[^>]*)?>")
 
 
 def collect_branches(question, reference, config, policy, judge, cached):
@@ -39,37 +52,36 @@ def collect_branches(question, reference, config, policy, judge, cached):
                  judge_usage=[], judge=dict(status="uncertain", correct=None, reason=reason))
         return n
 
-    def branch(route, seq, remaining, subtask, external):
-        name = "extern" if external else "intern"
-        seq += "<" + name + ">"
-        spent = 0
-        observation = None
-        if external:
-            seq += "<code>"
-            reply, spent = generate(route + "_code", seq, ["</code>"])
-            body = reply["content"] or ""
-            seq += body
-            if not body.endswith("</code>"):
-                return fail(node(seq, spent, reply), "incomplete_code")
-            code = body[:-7].strip()
-            code = re.sub(r"^\x60\x60\x60(?:python)?\s*|\s*\x60\x60\x60$", "", code).strip()
-            observation = cached(route + "_exec", lambda: harness.execute_tool("pybox", {"code":code}, config))
-            if observation["status"] == "infrastructure":
-                raise RuntimeError(observation["error"])
-            output = observation["result"] if observation["status"] == "ok" else observation["error"]
-            seq += "<interpreter>" + html.escape(str(output)) + "</interpreter>"
-        end = "</" + name + ">"
-        reply, cost = generate(route + "_step", seq, [end,"<code>","<subtask>","<answer>"])
-        body = reply["content"] or ""
-        seq += body
-        conclusion = body[:-len(end)].strip() if body.endswith(end) else ""
-        if not conclusion or CONTROL.search(conclusion):
-            result = fail(node(seq, spent + cost, reply), "invalid_" + name)
-        else:
-            result = visit(route, seq, remaining, spent + cost, subtask)
-        if observation is not None:
-            result["incoming_observation"] = observation
-        return result
+    def execute_subtask(route, subtask, external):
+        messages = [{"role": "system", "content": EXTERNAL if external else INTERNAL},
+                    {"role": "user", "content": subtask}]
+        reply = cached(route + "_executor", lambda: policy.complete(
+            messages, settings["seed"], stop=["</code>"] if external else None))
+        text = (reply["content"] or "").strip()
+        trace = dict(messages=messages, response=reply)
+        status, output = "ok", text
+        if reply.get("finish_reason") in ("length", "context_exhausted"):
+            status, output = "truncated", "Executor could not finish within its token budget."
+        elif text.startswith("INSUFFICIENT:"):
+            status, output = "insufficient", text.partition(":")[2].strip()
+        elif external:
+            block = re.fullmatch(r"<code>(.*?)</code>", text, re.S)
+            if block:
+                code = re.sub(r"^```(?:python)?\s*|\s*```$", "", block[1].strip()).strip()
+                obs = cached(route + "_exec", lambda: harness.execute_tool("pybox", {"code": code}, config))
+                if obs["status"] == "infrastructure":
+                    raise RuntimeError(obs["error"])
+                trace["observation"] = obs
+                status = obs["status"]
+                output = obs["result"] if status == "ok" else obs["error"]
+            else:
+                status, output = "invalid_format", "Expected a single complete Python code block."
+        elif CONTROL.search(text):
+            status, output = "invalid_format", "Expected a standalone deliverable."
+        if not str(output or "").strip():
+            status, output = "empty", "No deliverable returned."
+        trace.update(status=status, output=output)
+        return trace
 
     def visit(route, seq, remaining, incoming, previous):
         forced = remaining == 0
@@ -107,7 +119,15 @@ def collect_branches(question, reference, config, policy, judge, cached):
                  children={})
         normalized = " ".join(value.split()).casefold()
         for action in ("I","E"):
-            n["children"][action] = branch(route+action,seq,remaining-1,normalized,action=="E")
+            child_route = route + action
+            trace = execute_subtask(child_route, value, action == "E")
+            feedback = '<step_result status="{}">{}</step_result>'.format(
+                trace["status"], html.escape(str(trace["output"])))
+            usage = trace["response"]["usage"]
+            child = visit(child_route, seq + feedback, remaining - 1,
+                          usage["prompt_tokens"] + usage["completion_tokens"], normalized)
+            child["executor"] = trace
+            n["children"][action] = child
         return n
 
     return visit("", "", settings["max_calls"], 0, None)
