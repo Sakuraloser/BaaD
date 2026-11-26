@@ -1,22 +1,16 @@
 """Collect paired internal/external continuations of the same declared subtask."""
 import html
+import json
 import re
 from pathlib import Path
 
 from . import harness
 from .snapshot import Snapshot
 
-SYSTEM = """You are the planner. Identify the next unresolved part of the problem and delegate
-it before doing its calculation, derivation, or verification yourself.
-When work remains, output only <subtask>one standalone question</subtask> and stop.
-State what the executor must determine and the required output form. Include the
-known inputs, definitions, units and constraints it needs. Do not include a proposed
-answer, worked steps, code, route choice, or commentary outside the tags.
-After a step_result, use the returned information as context. If information was
-missing, restate the subtask with the missing conditions. If another operation is
-needed, delegate it. When the givens and completed results already establish the final
-answer, output only <answer>the final answer</answer>. If the harness has already
-opened <answer>, supply the final answer and closing tag directly."""
+PLANNER_TEMPLATE = json.loads(Path(__file__).with_name("prompt.json").read_text(encoding="utf-8"))["system"]
+if PLANNER_TEMPLATE.count("{query}") != 1:
+    raise ValueError("Planner template must contain exactly one {query} placeholder")
+
 
 INTERNAL = """Complete only the standalone task below without tools. Return its
 deliverable and any conditions needed for validity; include derivation only when
@@ -34,8 +28,8 @@ CONTROL = re.compile(r"</?(?:intern|extern|subtask|answer|interpreter|code|step_
 
 def collect_branches(question, reference, config, policy, judge, cached):
     settings = config["collection"]
-    initial = harness._question_messages(question, config)
-    initial[0] = {"role": "system", "content": SYSTEM}
+    query = harness._question_messages(question, config)[-1]["content"]
+    initial = [{"role": "user", "content": PLANNER_TEMPLATE.replace("{query}", query)}]
 
     def generate(key, seq, stops):
         response = cached(key, lambda: policy.continue_sequence(initial, seq, settings["seed"], stops))

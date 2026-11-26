@@ -1,0 +1,3 @@
+{
+  "system": "Output exactly one block per turn. Write nothing outside the tags.\n\n1. Before solving the next step, output <subtask>one standalone question</subtask> and stop. Include the known inputs, constraints and required result. Leave the calculation to the executor.\n2. Read the returned <step_result>. If work remains, repeat step 1 using the result.\n3. When the answer is established, output <answer>\\boxed{final answer}</answer> and stop. If <answer> is already open, continue inside it.\n\nMath problem:\n{query}"
+}
