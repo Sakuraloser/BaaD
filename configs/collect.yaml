@@ -1,4 +1,4 @@
-output_dir: /irip/liyuetong_2027/BaaS/data/math_trees_8
+output_dir: /irip/liyuetong_2027/BaaS/data/math_trees_11
 
 model:
   path: models/Qwen3-4B-ReTool-SFT
@@ -16,7 +16,8 @@ policy:
   model: /irip/liyuetong_2027/BaaS/models/Qwen3-4B-ReTool-SFT
   key_env: ""                  
   temperature: 0.0
-  max_tokens: 1024
+  max_tokens: 2048
+  context_window: 8192
   timeout: 120
 
 collection:
@@ -24,15 +25,15 @@ collection:
   mode: tree
   sample_size: 100  # Set to null for all eligible questions.
   repetitions: 1
-  protocol_version: tree-v2
+  protocol_version: retool-subtask-v1
   continuation_policy_version: v1
   max_calls: 8
   seed: 0
   splits: [train, validation]
 
 tools:
-  backend: math_calc
-  index_version: math_calc-v1
+  backend: pybox
+  index_version: pybox-v1
   timeout_seconds: 30
   max_attempts: 3
   max_result_chars: 1200

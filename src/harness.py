@@ -116,10 +116,24 @@ def _math_mode(config):
 
 
 def _available(config):
-    return ("math_calc",) if _math_mode(config) else TOOLS
+    backend = config.get("tools", {}).get("backend")
+    return (backend,) if backend in ("math_calc", "pybox") else TOOLS
 
 
 def _call_tool(name, arguments, config):
+    if name == "pybox":
+        from tools.pybox import PyBox
+        code = arguments.get("code")
+        if not isinstance(code, str) or not code.strip() or len(code.encode()) > 32768:
+            raise ToolFailure("Supply a nonempty Python code string up to 32 KiB")
+        try:
+            with PyBox(timeout=config["tools"].get("timeout_seconds", 30)) as box:
+                reply = box.execute(code)
+        except (OSError, RuntimeError) as exc:
+            raise InfrastructureFailure(str(exc)) from exc
+        if reply["status"] != "ok":
+            raise ToolFailure(reply["output"][-2000:])
+        return reply["output"][:config["tools"].get("max_result_chars", 1200)]
     if name == "math_calc" and _math_mode(config):
         from tools.math_calc import run
         try:
@@ -198,7 +212,7 @@ def execute_tool(name, arguments, config):
             last_error, last_kind = str(error), "failure"
             attempts.append({"attempt": attempt, "status": "failure",
                              "error": str(error), "elapsed": time.monotonic() - attempt_started})
-            if name == "math_calc":
+            if name in ("math_calc", "pybox"):
                 break
         except InfrastructureFailure as error:
             last_error, last_kind = str(error), "infrastructure"
@@ -240,6 +254,7 @@ def _policy_client(config):
         max_tokens=policy.get("max_tokens", 1024),
         timeout=policy.get("timeout", 120),
         thinking=model.get("thinking"),
+        context_window=policy.get("context_window"), tokenizer_path=model.get("path"),
     )
 
 
@@ -363,6 +378,10 @@ def _question_messages(question, config=None):
     if _math_mode(config or {}):
         from tools.math_calc import DESCRIPTION
         system = DESCRIPTION
+    if "pybox" in _available(config or {}):
+        system = ("Solve the problem. For useful calculations request pybox with arguments "
+                  '{"code":"print(2+2)"}. Supply self-contained Python with imports and print the result. '
+                  "Each call uses a fresh offline sandbox. Return the requested decision JSON.")
     content = str(question["question"])
     context = _render_context(question.get("context"))
     if context:

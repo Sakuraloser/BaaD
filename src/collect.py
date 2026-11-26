@@ -87,7 +87,7 @@ def build_tree(question, reference, config, policy, judge, directory):
                         **judge.score(question["question"], reference, answer))
             return node
         obs = None
-        if tool_name == "math_calc":
+        if tool_name in ("math_calc", "pybox"):
             # Probe once before forking. Only E receives the successful result.
             obs = cached(route + ("_repair_probe" if repair else "_probe"),
                          lambda: harness.execute_tool(tool_name, obj["arguments"], config))
@@ -96,6 +96,8 @@ def build_tree(question, reference, config, policy, judge, directory):
             if obs["status"] != "ok":
                 if not repair:
                     feedback = "Invalid math_calc call: " + str(obs.get("error")) + ". Use explicit multiplication (4*x), listed operations and valid expressions only. If no operation fits, solve internally and return answer JSON."
+                    if tool_name == "pybox":
+                        feedback = "Python execution failed: " + str(obs["error"]) + ". Correct the code or answer directly."
                     return visit(route, transcript + [message("user", feedback)], cost, repair=True)
                 node.update(answer="", termination="invalid_tool_proposal", observation=obs,
                             judge={"status":"uncertain","correct":None,"reason":"Invalid tool proposal after repair"},
@@ -127,6 +129,9 @@ def build_tree(question, reference, config, policy, judge, directory):
         node["children"]["E"] = visit(route + "E", external, 0)
         return node
 
+    if "pybox" in tools:
+        from .retool import collect_branches
+        return collect_branches(question, reference, config, policy, judge, cached)
     return visit("", initial, 0)
 
 
@@ -216,6 +221,11 @@ def collect(config):
         if not math.isfinite(v) or v < 0 or (key != "cost_weight" and v == 0):
             raise ValueError("Invalid reward setting: " + key)
     root = Path(config["output_dir"])
+    if "pybox" in harness._available(config):
+        probe = harness.execute_tool("pybox", {"code":"from math import comb; print(comb(7,3))"}, config)
+        if probe["status"] != "ok" or probe["result"].strip() != "35":
+            raise RuntimeError(f"pybox preflight failed: {probe}")
+        print("[preflight] pybox verified", flush=True)
     if harness._math_mode(config):
         from tools.math_calc import run
         if run(operation="calculate", expression="1/2+1/2") != "1":
