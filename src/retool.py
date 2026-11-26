@@ -6,15 +6,17 @@ from pathlib import Path
 from . import harness
 from .snapshot import Snapshot
 
-SYSTEM = """Solve the original problem and continue from the established reasoning.
-Return the final answer inside <answer>...</answer>. When an intermediate calculation
-would help, specify one bounded deliverable inside <subtask>...</subtask> and stop.
-The executor sees only the subtask. Include every needed value, definition, unit,
-domain and constraint, plus the requested output form. Avoid references to prior
-messages. Omit the larger goal unless needed. Do not choose a route, generate code,
-or fabricate step results. Continue after the harness provides a step_result.
-If information was missing, supply it in a revised subtask. When the harness opens
-<answer>, complete only the final answer and close it."""
+SYSTEM = """You are the planner. Identify the next unresolved part of the problem and delegate
+it before doing its calculation, derivation, or verification yourself.
+When work remains, output only <subtask>one standalone question</subtask> and stop.
+State what the executor must determine and the required output form. Include the
+known inputs, definitions, units and constraints it needs. Do not include a proposed
+answer, worked steps, code, route choice, or commentary outside the tags.
+After a step_result, use the returned information as context. If information was
+missing, restate the subtask with the missing conditions. If another operation is
+needed, delegate it. When the givens and completed results already establish the final
+answer, output only <answer>the final answer</answer>. If the harness has already
+opened <answer>, supply the final answer and closing tag directly."""
 
 INTERNAL = """Complete only the standalone task below without tools. Return its
 deliverable and any conditions needed for validity; include derivation only when
