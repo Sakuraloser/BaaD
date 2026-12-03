@@ -10,5 +10,5 @@ tail -30 ~/sakuraloser/train/run_train_*.err    # 有没有报错
 scancel <JobID>
 
 sinfo -o "%P|%n|%G|%C|%T|%m|%l"
-scontrol show node irip-c1-compute-1 | grep -E "CfgTRES|AllocTRES"
+scontrol show node irip-c1-compute-2 | grep -E "CfgTRES|AllocTRES"
 squeue -o "%.8i %.10u %.12j %.8T %.6D %.20R"

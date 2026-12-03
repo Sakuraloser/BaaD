@@ -9,7 +9,6 @@ data:
   split_ratios: null
 collection:
   enabled_dimensions: [fact_retrieval]
-  repetitions: 1
   max_calls: 4
   seed: 0
   splits: [train, validation]

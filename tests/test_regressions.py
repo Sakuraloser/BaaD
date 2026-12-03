@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from src import collect, harness
-from src.snapshot import Snapshot
-from src.storage import digest, read_json, write_json
+from src.collect import collect, harness
+from src.collect.snapshot import Snapshot
+from src.collect.storage import digest, read_json, write_json
 
 
 def snapshot(remaining=3):
@@ -67,8 +67,8 @@ class ExecutionTests(unittest.TestCase):
         self.assertTrue(all(not call.kwargs["continue_to_answer"] for call in branch.call_args_list))
         self.assertEqual(result["termination"], "completed")
 
-    def test_retired_collection_mode_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Only tree collection"):
+    def test_unsupported_collection_mode_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Only retool_pair collection"):
             collect.collect({"collection": {"mode": "paired"}})
 
     def test_legacy_snapshot_keeps_identity(self):
@@ -83,7 +83,8 @@ class ExecutionTests(unittest.TestCase):
 
 try:
     import torch
-    from src import train, boundary, eval as evaluation
+    from src.train import train, boundary
+    from src.eval import eval as evaluation
 except ImportError:
     torch = None
 
@@ -134,7 +135,7 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(report["aggregates"]["internal"]["failures"], 0)
 
     def test_interrupted_stage_matches_continuous_training(self):
-        from src import checkpoint
+        from src.train import checkpoint
         with tempfile.TemporaryDirectory() as directory:
             config = {"output_dir": directory, "training": {"supervised_epochs": 3,
                       "batch_size": 1, "early_stopping_patience": 5}}

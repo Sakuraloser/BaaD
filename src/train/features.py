@@ -15,8 +15,8 @@ from pathlib import Path
 
 import torch
 
-from .snapshot import decision_messages
-from .storage import digest, read_json, write_json
+from ..collect.snapshot import decision_messages
+from ..collect.storage import digest, read_json, write_json
 
 #: Bump whenever the decision prompt construction changes.
 TEMPLATE_VERSION = 1

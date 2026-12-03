@@ -1,0 +1,55 @@
+output_dir: data/dapo_retool_pairs_1
+
+model:
+  path: models/Qwen3-4B-ReTool-SFT
+  revision: Qwen3-4B-ReTool-SFT
+  thinking: false
+
+data:
+  path: data/dapo-math-17k/baas.parquet
+  split_seed: 42
+  split_ratios: {train: 0.8, validation: 0.1, test: 0.1}
+  dataset_version: null
+
+policy:                          
+  endpoint: http://127.0.0.1:8010/v1
+  model: /irip/liyuetong_2027/BaaS/models/Qwen3-4B-ReTool-SFT
+  key_env: ""                  
+  temperature: 0.7
+  max_tokens: 8192
+  context_window: 32768
+  timeout: 120
+
+collection:
+  enabled_dimensions: [arithmetic]
+  mode: retool_pair
+  repetitions: 3
+  prompt_file: configs/prompt.json
+  sample_size: 10
+  protocol_version: retool-question-pair-v1
+  continuation_policy_version: v1
+  max_calls: 8
+  seed: 0
+  splits: [train, validation]
+
+tools:
+  backend: pybox
+  index_version: pybox-v1
+  timeout_seconds: 30
+  max_attempts: 3
+  max_result_chars: 1200
+
+judge:
+  endpoint: http://127.0.0.1:8010/v1
+  model_version: /irip/liyuetong_2027/BaaS/models/Qwen3-4B-ReTool-SFT
+  key_env: ""
+  temperature: 0.0
+  max_attempts: 3
+
+reward:
+  cost_weight: 0.02
+  reference_tokens: 5000
+  label_temperature: 0.1
+
+deployment:
+  threshold: 0.5

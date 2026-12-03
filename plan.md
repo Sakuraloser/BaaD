@@ -139,19 +139,18 @@ L_reward = −mean[b R_hat_I + (1−b) R_hat_E + β H(b)]
 | ~/BaaS 下的路径 | 职责 |
 |---|---|
 | configs/base.yaml | 模型、维度、干预协议、划分、采样、裁判配置、成本奖励、两阶段参数和阈值 |
-| src/data.py | 加载指定分片，生成题号清单，隔离 gold |
-| src/snapshot.py | 决策前状态持久化、校验、跨进程恢复及环境引用 |
-| src/harness.py | 内外轨协议、权限、固定续跑、预算、成本日志及故障分类 |
-| src/collect.py | 同状态多次配对采样，按决策点和种子断点补采 |
-| src/judge.py | 裁判提示、参考输入隔离、结构化解析、重试复核、缓存与评分版本 |
-| src/labels.py | 读取 judge 正确性、处理未决评分、成本收益汇总、软标签及版本校验 |
-| src/features.py | 固定提示模板、隐藏层与取值位置，缓存特征 |
-| src/boundary.py | 定义七维边界头、维度选择和推理路由 |
-| src/train.py | 监督训练、收益微调、阶段切换、掩码及验证选模 |
-| src/checkpoint.py | 原子保存边界头、优化器、epoch、步数、随机状态、采样游标、基座与标签版本，恢复时校验 |
-| src/eval.py | 固定节点及整题路由评估、质量成本收益、分层统计与不确定性 |
+| src/collect/data.py | 加载指定分片，生成题号清单，隔离 gold |
+| src/collect/snapshot.py | 决策前状态持久化、校验、跨进程恢复及环境引用 |
+| src/collect/harness.py | 内外轨协议、权限、固定续跑、预算、成本日志及故障分类 |
+| src/collect/collect.py | 整题内部推理与 ReTool 推理配对采集，按轨迹缓存续跑 |
+| src/collect/judge.py | 裁判提示、参考输入隔离、结构化解析、重试复核、缓存与评分版本 |
+| src/collect/labels.py | 读取 judge 正确性、处理未决评分、成本收益汇总、软标签及版本校验 |
+| src/train/features.py | 固定提示模板、隐藏层与取值位置，缓存特征 |
+| src/train/boundary.py | 定义七维边界头、维度选择和推理路由 |
+| src/train/train.py | 监督训练、收益微调、阶段切换、掩码及验证选模 |
+| src/train/checkpoint.py | 原子保存边界头、优化器、epoch、步数、随机状态、采样游标、基座与标签版本，恢复时校验 |
+| src/eval/eval.py | 固定节点及整题路由评估、质量成本收益、分层统计与不确定性 |
 | scripts/{collect,train,eval}.sbatch | 分别提交双轨标注、监督训练与评估作业 |
-| tests/test_labels.py | 标签方向、等收益、成本作用、互换对称性及无效记录 |
 | tests/test_judge.py | 输入字段隔离、输出解析、异常重试、未决状态与缓存版本 |
 | tests/test_pipeline.py | 题号隔离、无泄漏、跨进程恢复、权限、成本和两阶段续训 |
 | data/{splits,snapshots,trajectories,labels,features}/ | 依次保存划分、执行状态、双轨记录、软标签和缓存特征 |

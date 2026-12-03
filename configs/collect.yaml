@@ -1,4 +1,4 @@
-output_dir: /irip/liyuetong_2027/BaaS/data/math_trees_11
+output_dir: /nas/liyuetong_2027/BaaS/data/math_dapo_pairs_100
 
 model:
   path: models/Qwen3-4B-ReTool-SFT
@@ -6,7 +6,7 @@ model:
   thinking: false
 
 data:
-  path: /irip/liyuetong_2027/BaaS/data/math/train.parquet
+  path: /irip/liyuetong_2027/BaaS/data/DAPO-Math-17k-dedup/distinct-prompts-with-rewards.parquet
   split_seed: 42
   split_ratios: {train: 0.8, validation: 0.1, test: 0.1}
   dataset_version: null
@@ -15,19 +15,20 @@ policy:
   endpoint: http://127.0.0.1:8010/v1
   model: /irip/liyuetong_2027/BaaS/models/Qwen3-4B-ReTool-SFT
   key_env: ""                  
-  temperature: 0.0
-  max_tokens: 2048
-  context_window: 8192
+  temperature: 0.7
+  max_tokens: 8192
+  context_window: 32768
   timeout: 120
 
 collection:
   enabled_dimensions: [arithmetic]
-  mode: tree
-  sample_size: 100  # Set to null for all eligible questions.
-  repetitions: 1
-  protocol_version: retool-subtask-v1
+  mode: retool_pair
+  repetitions: 3
+  prompt_file: configs/prompt.json
+  sample_size: 100
+  protocol_version: retool-question-pair-v1
   continuation_policy_version: v1
-  max_calls: 8
+  retool_max_calls: null
   seed: 0
   splits: [train, validation]
 

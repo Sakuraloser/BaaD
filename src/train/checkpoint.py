@@ -14,7 +14,7 @@ import tempfile
 
 import torch
 
-from .snapshot import DIMENSIONS
+from ..collect.snapshot import DIMENSIONS
 
 STATE_SCHEMA_VERSION = 1
 

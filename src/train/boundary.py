@@ -2,7 +2,7 @@ import torch
 from torch import nn
 from torch.nn import functional as functional
 
-from .snapshot import DIMENSIONS
+from ..collect.snapshot import DIMENSIONS
 
 
 class BoundaryHead(nn.Module):

@@ -20,9 +20,9 @@ from pathlib import Path
 import torch
 from torch.nn import functional as functional
 
-from . import harness
-from .snapshot import DIMENSIONS
-from .storage import digest, read_json, write_json
+from ..collect import harness
+from ..collect.snapshot import DIMENSIONS
+from ..collect.storage import digest, read_json, write_json
 
 _DIMENSION_INDEX = {name: index for index, name in enumerate(DIMENSIONS)}
 
@@ -255,7 +255,7 @@ def evaluate_live(questions, policies, judge, config):
             outcome = harness.run_question(question, policy, config)
             elapsed = time.monotonic() - started
             candidate = outcome["final_answer"] or ""
-            judged = judge.score(question["question"], gold, candidate)
+            judged = judge.score(gold, candidate)
 
             tokens = (outcome["usage"].get("prompt_tokens", 0)
                       + outcome["usage"].get("completion_tokens", 0))

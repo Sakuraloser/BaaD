@@ -17,12 +17,11 @@ from torch.nn import functional as functional
 
 from . import boundary
 from . import checkpoint as checkpoint_module
-from . import eval as eval_module
+from ..eval import eval as eval_module
 from . import features as features_module
-from .client import ChatClient
-from .judge import Judge
-from .snapshot import DIMENSIONS
-from .storage import digest, read_json, write_json
+from ..collect.collect import make_judge
+from ..collect.snapshot import DIMENSIONS
+from ..collect.storage import digest, read_json, write_json
 
 
 def _output_dir(config):
@@ -313,18 +312,8 @@ def _reward_validation_score(head, dataset, config):
 
 def _try_live_utility(head, config):
     """Measure deployment utility; surface unavailable or unresolved validation."""
-    judge_cfg = config.get("judge", {}) or {}
-    model_cfg = config.get("model", {}) or {}
-    if not (judge_cfg.get("endpoint") and judge_cfg.get("model_version") and model_cfg.get("path")):
-        raise ValueError("Live selection requires configured model and judge endpoints")
     extractor = features_module.FeatureExtractor(config)
-    judge = Judge(
-        ChatClient(url=judge_cfg["endpoint"], model=judge_cfg["model_version"],
-                   key_env=judge_cfg.get("key_env", "BAAS_JUDGE_API_KEY"),
-                   temperature=judge_cfg.get("temperature", 0.0)),
-        _output_dir(config) / "judge_cache",
-        attempts=int(judge_cfg.get("max_attempts", 3)),
-    )
+    judge = make_judge(config, _output_dir(config))
     questions = _validation_questions(config)
     if not questions:
         raise ValueError("No live validation questions")

@@ -121,6 +121,19 @@ def _math_answer(solution):
 def _normalize(record):
     """Validate required fields and return a stable, hashable record."""
     record = dict(record)
+    if "prompt" in record and "reward_model" in record:
+        messages = record["prompt"]
+        if (not isinstance(messages, list) or len(messages) != 1
+                or not isinstance(messages[0], dict) or messages[0].get("role") != "user"):
+            raise ValueError("DAPO prompt must contain one user message")
+        question = messages[0].get("content")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("DAPO prompt must contain nonempty text")
+        reward = record["reward_model"]
+        answer = reward.get("ground_truth") if isinstance(reward, dict) else None
+        if type(answer) not in (str, int) or not str(answer).strip():
+            raise ValueError("DAPO record requires reward_model.ground_truth")
+        return {"id": "dapo-" + digest(question), "question": question, "answer": str(answer).strip()}
     if "problem" in record and "solution" in record:
         question = record["problem"].strip()
         solution = record.pop("solution").strip()

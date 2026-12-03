@@ -1,5 +1,5 @@
 """Run from project root with python -m tools.check_math."""
-from src.harness import execute_tool
+from src.collect.harness import execute_tool
 
 config = {"tools":{"backend":"math_calc","max_attempts":1}}
 cases = [

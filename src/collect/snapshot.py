@@ -18,14 +18,14 @@ class Snapshot:
     subtask: str
     tool_name: str
     tool_arguments: dict
-    remaining_calls: int
+    remaining_calls: int | None
     versions: dict
     original_decision: str = "I"
 
     def __post_init__(self):
         if self.split not in {"train", "validation", "test"}:
             raise ValueError("Invalid data split")
-        if self.dimension not in DIMENSIONS or self.remaining_calls < 0:
+        if self.dimension not in DIMENSIONS or (self.remaining_calls is not None and self.remaining_calls < 0):
             raise ValueError("Invalid dimension or insufficient continuation budget")
         if self.original_decision not in {"I", "E"}:
             raise ValueError("Invalid original decision")
