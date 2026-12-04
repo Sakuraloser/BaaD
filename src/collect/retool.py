@@ -2,6 +2,7 @@
 
 import html
 import re
+from urllib.error import URLError
 
 from . import harness
 
@@ -58,8 +59,19 @@ def run_reasoning(question, config, policy, allow_tools, cached, seed=None):
             sequence = ""
         stops = ["</answer>"] + (["</code>"] if allow_tools and remaining != 0 else [])
         cache_key = f"final_answer_{step}" if final_turn else f"generate_{step}"
-        reply = cached(cache_key, lambda: policy.continue_sequence(
-            messages, sequence, seed, stops))
+        for attempt in range(2):
+            try:
+                reply = cached(cache_key, lambda: policy.continue_sequence(
+                    messages, sequence, seed, stops))
+                break
+            except (TimeoutError, URLError) as exc:
+                if isinstance(exc, URLError) and not isinstance(exc.reason, TimeoutError):
+                    raise
+                print(f"[generation timeout] question={question['id']} route={route} "
+                      f"step={step} attempt={attempt + 1}/2", flush=True)
+        else:
+            termination = "generation_timeout"
+            break
         harness._accumulate_usage(usage, reply["usage"])
         generations.append(reply)
         body = reply["content"] or ""

@@ -1,8 +1,8 @@
-output_dir: /nas/liyuetong_2027/BaaS/data/math_dapo_pairs_100
+output_dir: /irip/liyuetong_2027/BaaS/data/math_rl_20
 
 model:
-  path: models/Qwen3-4B-ReTool-SFT
-  revision: Qwen3-4B-ReTool-SFT
+  path: /nas/liyuetong_2027/models/RL-Maths-Qwen2.5-7B
+  revision: Youtu-Agent-RL-Maths-Qwen2.5-7B
   thinking: false
 
 data:
@@ -13,22 +13,22 @@ data:
 
 policy:                          
   endpoint: http://127.0.0.1:8010/v1
-  model: /irip/liyuetong_2027/BaaS/models/Qwen3-4B-ReTool-SFT
+  model: /nas/liyuetong_2027/models/RL-Maths-Qwen2.5-7B
   key_env: ""                  
   temperature: 0.7
   max_tokens: 8192
   context_window: 32768
-  timeout: 120
+  timeout: 300
 
 collection:
   enabled_dimensions: [arithmetic]
   mode: retool_pair
-  repetitions: 3
+  repetitions: 1
   prompt_file: configs/prompt.json
-  sample_size: 100
+  sample_size: 1000
   protocol_version: retool-question-pair-v1
   continuation_policy_version: v1
-  retool_max_calls: null
+  retool_max_calls: 20
   seed: 0
   splits: [train, validation]
 
@@ -41,7 +41,7 @@ tools:
 
 judge:
   endpoint: http://127.0.0.1:8010/v1
-  model_version: /irip/liyuetong_2027/BaaS/models/Qwen3-4B-ReTool-SFT
+  model_version: /nas/liyuetong_2027/models/RL-Maths-Qwen2.5-7B
   key_env: ""
   temperature: 0.0
   max_attempts: 3

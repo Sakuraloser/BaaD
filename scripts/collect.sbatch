@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=collect-pair-2000
+#SBATCH --job-name=math-rl
 #SBATCH -p cluster-1
-#SBATCH --gres=gpu:a800_40:1
+#SBATCH --gres=gpu:a800:1
 #SBATCH -c 4
 #SBATCH --mem 40G
 #SBATCH --time=12:00:00
-#SBATCH --output=/nas/liyuetong_2027/BaaS/log/%x-%j.log
-#SBATCH --error=/nas/liyuetong_2027/BaaS/log/%x-%j.log
+#SBATCH --output=/irip/liyuetong_2027/BaaS/log/%x-%j.log
+#SBATCH --error=/irip/liyuetong_2027/BaaS/log/%x-%j.log
 
 set -euo pipefail
 cd "$HOME/BaaS"
 source scripts/slurm_env.sh
-export SERVE_LOG_DIR=/nas/$USER/BaaS/log
+export SERVE_LOG_DIR=/irip/$USER/BaaS/log
 source scripts/slurm_serve.sh
 
 # ---- 4. 运行采集（trl env 提供 pyarrow + yaml）----
