@@ -19,15 +19,17 @@ class ChatClient:
         self.identity = {"url": url, "model": model, "temperature": temperature,
                          "max_tokens": max_tokens}
 
-    def complete(self, messages, seed, stop=None):
+    def complete(self, messages, seed, stop=None, *, tools=None):
         payload = {key: self.identity[key] for key in ("model", "temperature", "max_tokens")}
         payload.update(messages=messages, seed=seed)
+        if tools:
+            payload.update(tools=tools, tool_choice="auto")
         if self.thinking is not None:
             payload["chat_template_kwargs"] = {"enable_thinking": self.thinking}
         if stop:
             payload.update(stop=stop, no_stop_trim=True)
         if self.context_window:
-            tokens = self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
+            tokens = self.tokenizer.apply_chat_template(messages, tools=tools, tokenize=True, add_generation_prompt=True,
                                                         **payload.get("chat_template_kwargs", {}))
             if hasattr(tokens, "keys"):
                 tokens = tokens["input_ids"]
@@ -37,19 +39,6 @@ class ChatClient:
                             usage=dict(prompt_tokens=0, completion_tokens=0), estimated_input=len(tokens))
             payload["max_tokens"] = min(payload["max_tokens"], available)
         return self._request(self.url, payload)
-
-    def continue_sequence(self, messages, sequence, seed, stop):
-        template_args = {} if self.thinking is None else {"enable_thinking": self.thinking}
-        prompt = self.tokenizer.apply_chat_template(messages, tokenize=False,
-                    add_generation_prompt=True, **template_args) + sequence
-        ids = self.tokenizer.encode(prompt, add_special_tokens=False)
-        budget = min(self.identity["max_tokens"], self.context_window - len(ids) - 32)
-        if budget <= 0:
-            return dict(content="", finish_reason="context_exhausted", estimated_input=len(ids),
-                        requested_max_tokens=0, usage=dict(prompt_tokens=0, completion_tokens=0))
-        payload = dict(model=self.identity["model"], temperature=self.identity["temperature"],
-                       prompt=ids, seed=seed, stop=stop, no_stop_trim=True, max_tokens=budget)
-        return self._request(self.url.removesuffix("/chat/completions") + "/completions", payload)
 
     def _request(self, url, payload):
         headers = {"Content-Type": "application/json"}
@@ -67,5 +56,5 @@ class ChatClient:
             if type(usage.get(field)) is not int or usage[field] < 0:
                 raise ValueError("Endpoint must return valid token usage")
         choice = result["choices"][0]
-        return {"content": choice["text"] if "text" in choice else choice["message"]["content"], "usage": usage,
+        return {"content": choice["message"].get("content"), "tool_calls": choice["message"].get("tool_calls") or [], "usage": usage,
                 "requested_max_tokens": payload["max_tokens"], "finish_reason": choice.get("finish_reason")}

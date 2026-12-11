@@ -12,7 +12,10 @@ cuda_stub_dir="$CONDA_PREFIX/targets/x86_64-linux/lib/stubs"
 if [[ -r "$cuda_stub_dir/libcuda.so" ]]; then
   export LIBRARY_PATH="$cuda_stub_dir${LIBRARY_PATH:+:$LIBRARY_PATH}"
 fi
-setsid bash "$HOME/sakuraloser/serve.sh" > "${SERVE_LOG_DIR:-$HOME/BaaS/log}/serve_${SLURM_JOB_NAME}_${SLURM_JOB_ID}.log" 2>&1 &
+export CUDA_HOME="$CONDA_PREFIX"
+setsid python -m sglang.launch_server --model-path "$MODEL_NAME" --host 127.0.0.1 --port 8010 \
+  --tp 1 --mem-fraction-static 0.9 --context-length "$SGLANG_CONTEXT_LENGTH" \
+  --tool-call-parser qwen25 --attention-backend triton > "${SERVE_LOG_DIR:-$HOME/BaaS/log}/serve_${SLURM_JOB_NAME}_${SLURM_JOB_ID}.log" 2>&1 &
 SERVE_PID=$!
 trap 'kill -- "-$SERVE_PID" 2>/dev/null || true' EXIT
 READY=0

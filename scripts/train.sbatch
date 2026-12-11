@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=baas-train
 #SBATCH -p cluster-1
-#SBATCH --gres=gpu:a800_40:1
+#SBATCH --gres=gpu:a800:1
 #SBATCH -c 4
 #SBATCH --mem 48G
-#SBATCH --time=12:00:00
+#SBATCH --time=24:00:00
 #SBATCH --output=/irip/liyuetong_2027/BaaS/log/%x-%j.log
 #SBATCH --error=/irip/liyuetong_2027/BaaS/log/%x-%j.log
 

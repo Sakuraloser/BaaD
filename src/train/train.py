@@ -9,6 +9,7 @@ and the stage-two head is selected by measured deployment utility while the
 stage-one candidate is retained as a fallback.
 """
 
+import json
 import random
 from pathlib import Path
 
@@ -178,9 +179,34 @@ def _best_path(config, stage):
     return _output_dir(config) / "runs" / f"best_stage{stage}.pt"
 
 
+def _record_history(config, event):
+    path = _output_dir(config) / "runs" / "history.jsonl"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(event) + "\n")
+
+
+def _prepare_history(config, resume_state):
+    path = _output_dir(config) / "runs" / "history.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Drop any event written after the last successful checkpoint.
+    size = (resume_state or {}).get("history_bytes", 0)
+    if size:
+        source = Path(config["training"]["resume_from"]).with_name("history.jsonl")
+        if source.exists() and source.stat().st_size >= size:
+            if source.resolve() == path.resolve():
+                with path.open("r+b") as stream:
+                    stream.truncate(size)
+            else:
+                with source.open("rb") as stream:
+                    path.write_bytes(stream.read(size))
+            return
+    path.write_bytes(b"")
+
+
 def _save_state(config, head, optimizer, scheduler, phase, epoch, global_step, batches,
                 cursor, best_score, metadata, best_epoch=-1, phase_complete=False):
     checkpoint_module.save_training_state(_state_path(config), {
+        "history_bytes": (_output_dir(config) / "runs" / "history.jsonl").stat().st_size,
         "head_state": head.state_dict(),
         "optimizer_state": optimizer.state_dict(),
         "scheduler_state": scheduler.state_dict() if scheduler is not None else None,
@@ -266,16 +292,26 @@ def _train_stage(head, dataset, val_dataset, config, phase, metadata, resume_sta
                     entropy_weight,
                 )
             loss.backward()
+            grad_norm = torch.linalg.vector_norm(torch.stack([
+                parameter.grad.detach().norm() for parameter in head.parameters()
+                if parameter.grad is not None
+            ])).item()
+            learning_rate = optimizer.param_groups[0]["lr"]
             optimizer.step()
             if scheduler is not None:
                 scheduler.step()
             global_step += 1
+            _record_history(config, dict(event="batch", phase=phase, epoch=epoch + 1,
+                                         step=global_step, loss=loss.item(),
+                                         grad_norm=grad_norm, learning_rate=learning_rate))
 
             _save_state(config, head, optimizer, scheduler, phase, epoch, global_step,
                         batches, batch_index + 1, best_score, metadata, best_epoch)
 
         val_score = (_soft_cross_entropy(head, val_dataset) if phase == "supervised"
                      else _reward_validation_score(head, val_dataset, config))
+        _record_history(config, dict(event="validation", phase=phase, epoch=epoch + 1,
+                                     step=global_step, val_score=val_score))
         improved = (val_score < best_score if phase == "supervised" else val_score > best_score)
         if improved:
             best_score = val_score
@@ -361,6 +397,7 @@ def train(config):
     )
     metadata["dataset_digest"] = digest([train_features, val_features, train_labels, val_labels])
     resume_state = _restore_if_requested(config, head, metadata)
+    _prepare_history(config, resume_state)
 
     run_id = training.get("run_id") or "default"
     write_json(_output_dir(config) / "runs" / "train_config.json", config)

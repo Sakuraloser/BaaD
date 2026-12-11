@@ -11,9 +11,6 @@ from .data import _math_answer
 
 def _answer(text):
     text = text.strip()
-    tagged = re.fullmatch(r"<answer>(.*?)</answer>", text, re.S)
-    if tagged:
-        text = tagged[1].strip()
     return _math_answer(text).strip()
 
 

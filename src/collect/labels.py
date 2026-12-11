@@ -13,7 +13,7 @@ def sigmoid(value):
     return exponential / (1 + exponential)
 
 
-def summarize_pair(record):
+def summarize_pair(record, *, null_as_wrong=False):
     reward = record["reward_config"]
     weight, scale, temperature = (reward[k] for k in ("cost_weight", "reference_tokens",
                                                        "label_temperature"))
@@ -22,8 +22,12 @@ def summarize_pair(record):
         action: runs if isinstance(runs, list) else [runs]
         for action, runs in record["tracks"].items()
     }
+    has_judgment = False
     for action, runs in tracks.items():
         scores = [run["judge"]["correct"] for run in runs]
+        has_judgment |= any(score is not None for score in scores)
+        if null_as_wrong:
+            scores = [0 if score is None else score for score in scores]
         correct = mean(scores) if None not in scores else None
         tokens = mean(run["usage"]["prompt_tokens"] + run["usage"]["completion_tokens"]
                       for run in runs)
@@ -35,7 +39,7 @@ def summarize_pair(record):
                   delta_base=None if internal is None or branch["reward"] is None
                   else branch["reward"] - internal)
              for action, branch in branches.items()]
-    if internal is None or external is None:
+    if not has_judgment or internal is None or external is None:
         return paths, None
     return paths, dict(
         checkpoint_id=record["checkpoint_id"], split=record["split"],

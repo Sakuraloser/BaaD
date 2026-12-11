@@ -1,4 +1,4 @@
-output_dir: data/dapo_retool_pairs_1
+output_dir: data/dapo_retool_pairs_1_youtu_turns8_final
 
 model:
   path: models/Qwen3-4B-ReTool-SFT
@@ -26,9 +26,9 @@ collection:
   repetitions: 3
   prompt_file: configs/prompt.json
   sample_size: 10
-  protocol_version: retool-question-pair-v1
+  protocol_version: youtu-code-interpreter-final-v4
   continuation_policy_version: v1
-  max_calls: 8
+  max_turns: 8
   seed: 0
   splits: [train, validation]
 

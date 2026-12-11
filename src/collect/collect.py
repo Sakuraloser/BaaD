@@ -8,7 +8,7 @@ from . import data, harness
 from .client import ChatClient
 from .judge import Judge, load_prompts
 from .labels import summarize_pair
-from .retool import ANSWER_PROMPT, EXTERNAL_PROMPT, INTERNAL_PROMPT, PAIR_PROTOCOL, run_reasoning, tool_budget
+from .retool import TOOL, question_messages, PAIR_PROTOCOL, run_reasoning, turn_budget
 from .snapshot import DIMENSIONS, Snapshot
 from .storage import digest, read_json, write_json
 
@@ -80,20 +80,16 @@ def relabel(config):
 def collect_pair(question, reference, config, policy, judge, root):
     versions = dict(harness._protocol_versions(config), comparison=PAIR_PROTOCOL)
     snapshot = Snapshot(
-        question["id"], question["split"], harness._question_messages(question, config),
+        question["id"], question["split"], question_messages(question, config),
         "arithmetic", "Solve the full question", "pybox", {},
-        tool_budget(config["collection"]), versions,
+        turn_budget(config["collection"]), versions,
     )
-    snapshot.messages[0]["content"] = ANSWER_PROMPT
     snapshot.save(root / "snapshots" / f"{snapshot.checkpoint_id}.json")
     settings = config["collection"]
     # Increasing the repeat count preserves the cache addresses of earlier repeats.
     cache_settings = dict(settings, repetitions=1)
-    prompts = cache_settings.pop("prompts", {})
-    cache_settings.pop("prompt_file", None)
-    cache_key = digest(["render-query-v1",question, versions, config["model"], config["policy"], config["tools"],
-                        cache_settings, ANSWER_PROMPT, prompts.get("internal", INTERNAL_PROMPT),
-                        prompts.get("external", EXTERNAL_PROMPT)])
+    cache_key = digest([PAIR_PROTOCOL, snapshot.messages, question, versions, config["model"],
+                        config["policy"], config["tools"], TOOL, cache_settings])
     tracks = {"I": [], "E": []}
     for action, runs in tracks.items():
         route_cache = root / "cache" / cache_key / action
@@ -129,6 +125,26 @@ def collect_pair(question, reference, config, policy, judge, root):
     return snapshot.checkpoint_id, label
 
 
+def _completed_pairs(history, ids, repetitions, seed):
+    completed = {}
+    expected = list(range(seed, seed + repetitions))
+    for qid in ids:
+        path = history / "pairs" / f"{digest(qid)}.json"
+        if not path.is_file():
+            continue
+        record = read_json(path)
+        if record.get("question_id") != qid:
+            raise ValueError(f"Unexpected question ID in {path}")
+        tracks = record.get("tracks", {})
+        if any(sorted(run["seed"] for run in tracks.get(route, [])
+                      if run.get("judge") and run.get("termination")) != expected
+               for route in ("I", "E")):
+            continue
+        _, label = summarize_pair(record)
+        completed[qid] = record["checkpoint_id"], label, 2 * repetitions
+    return completed
+
+
 def collect(config):
     """Run the configured comparison and export routing labels."""
     settings = config["collection"]
@@ -144,22 +160,9 @@ def collect(config):
     if type(repetitions) is not int or repetitions < 1:
         raise ValueError("collection.repetitions must be a positive integer")
     prompt_config = load_prompts(settings.get("prompt_file"))
-    if settings.get("prompt_file"):
-        prompts = {route: prompt_config.get(route) for route in ("internal", "external")}
-        if any(not isinstance(prompt, str) or not prompt.strip() for prompt in prompts.values()):
-            raise ValueError("Internal and external prompts must be nonempty strings")
-        for route, prompt in prompts.items():
-            if "{query}" not in prompt:
-                raise ValueError(f"Prompt {route} must contain {{query}}")
-            try:
-                prompt.format(query="")
-            except (KeyError, IndexError, ValueError, AttributeError) as exc:
-                raise ValueError(f"Invalid template for prompt {route}: {exc}") from exc
-        settings = dict(settings, prompts=prompts)
-        config = dict(config, collection=settings)
-    budget = tool_budget(settings)
-    if budget is not None and budget < 0:
-        raise ValueError("max_calls must be nonnegative")
+    settings = dict(settings, prompts=prompt_config)
+    config = dict(config, collection=settings)
+    turn_budget(settings)
     for key in ("reference_tokens", "label_temperature", "cost_weight"):
         v = reward[key]
         if not math.isfinite(v) or v < 0 or (key != "cost_weight" and v == 0):
@@ -180,9 +183,26 @@ def collect(config):
         ids = random.Random(settings["seed"]).sample(sorted(ids), min(limit, len(ids)))
     policy = harness._policy_client(config)
     judge = make_judge(config, root)
-    results = (
-        (*collect_pair(visible[qid], private[qid]["answer"], config, policy, judge, root),
-         2 * repetitions)
-        for qid in ids
-    )
-    return _export_labels(root, ids, results)
+    history_dir = config.get("completed_run_dir")
+    completed = {}
+    if history_dir:
+        history = Path(history_dir).expanduser()
+        if not (history / "pairs").is_dir():
+            raise ValueError(f"Missing completed run pairs directory: {history / 'pairs'}")
+        completed = _completed_pairs(history, ids, repetitions, settings["seed"])
+        print(f"[resume] {len(completed)} completed, {len(ids) - len(completed)} to collect",
+              flush=True)
+        if history.resolve() != root.resolve():
+            ids = [qid for qid in ids if qid not in completed]
+
+    def results():
+        for qid in ids:
+            if qid in completed:
+                yield completed[qid]
+            else:
+                checkpoint, label = collect_pair(visible[qid], private[qid]["answer"],
+                                                 config, policy, judge, root)
+                yield checkpoint, label, 2 * repetitions
+
+    return _export_labels(root, ids, results())
+

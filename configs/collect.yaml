@@ -1,4 +1,5 @@
-output_dir: /irip/liyuetong_2027/BaaS/data/math_rl_20
+completed_run_dir: /irip/liyuetong_2027/BaaS/data/math_rl_max
+output_dir: /irip/liyuetong_2027/BaaS/data/math_rl_max
 
 model:
   path: /nas/liyuetong_2027/models/RL-Maths-Qwen2.5-7B
@@ -23,12 +24,12 @@ policy:
 collection:
   enabled_dimensions: [arithmetic]
   mode: retool_pair
-  repetitions: 1
+  repetitions: 3
   prompt_file: configs/prompt.json
-  sample_size: 1000
-  protocol_version: retool-question-pair-v1
+  sample_size: 300
+  protocol_version: youtu-code-interpreter-final-v4
   continuation_policy_version: v1
-  retool_max_calls: 20
+  max_turns: 8
   seed: 0
   splits: [train, validation]
 

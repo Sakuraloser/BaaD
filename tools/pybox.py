@@ -59,7 +59,13 @@ class PyBox:
                 self._start()
             self.process.stdin.write((json.dumps([code, nonce]) + "\n").encode())
             self.process.stdin.flush()
-            result = self._read((nonce + "\n").encode(), self.timeout)
+            try:
+                result = self._read((nonce + "\n").encode(), self.timeout)
+            except RuntimeError:
+                if self.process.wait(timeout=2) != 42:
+                    raise
+                self.close()
+                return {"status": "error", "output": "MemoryError: Python sandbox exhausted its memory limit"}
             output, status = result[:-1].rsplit("\x00", 1)
             return {"status": status, "output": output}
         except (TimeoutError, OverflowError) as exc:
@@ -88,7 +94,7 @@ class PyBox:
 
 
 _WORKER = r"""
-import json, resource, sys, traceback
+import json, os, resource, sys, traceback
 # Apply after bwrap creates namespaces so host model threads cannot block startup.
 limit = resource.getrlimit(resource.RLIMIT_NPROC)[1]
 limit = 64 if limit == resource.RLIM_INFINITY else min(64, limit)
@@ -100,6 +106,9 @@ for line in sys.stdin:
     try:
         exec(compile(code, "<pybox>", "exec"), namespace)
         status = "ok"
+    except MemoryError:
+        # Report exhaustion without allocating memory for a traceback.
+        os._exit(42)
     except BaseException:
         traceback.print_exc()
         status = "error"
